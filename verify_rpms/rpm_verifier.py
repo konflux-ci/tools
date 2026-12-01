@@ -244,14 +244,15 @@ def _inspect_image_labels(
     """Inspect an image reference and return its config labels.
 
     Uses ``skopeo inspect`` (non-raw) to read the image configuration
-    which includes labels set during the image build.
+    which includes labels set during the image build. Skip listing repository
+    tags, which are not needed and can take a long time for large repositories.
 
     :param image_ref: full image reference (e.g. registry/repo@sha256:...)
     :param runner: subprocess.run to run CLI commands
     :return: dictionary of image labels
     """
     result = runner(
-        ["skopeo", "inspect", f"docker://{image_ref}"],
+        ["skopeo", "inspect", "--no-tags", f"docker://{image_ref}"],
         capture_output=True,
         text=True,
         check=True,
