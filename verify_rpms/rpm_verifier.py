@@ -3,6 +3,7 @@
 """Verify RPMs are signed"""
 
 import json
+import shutil
 import sys
 import tarfile
 import tempfile
@@ -30,6 +31,7 @@ TRANSIENT_PATTERNS = [
     "connection refused",
     "could not resolve host",
     "unexpected end of json",
+    "unexpected eof",
     "connection timed out",
     "tls handshake timeout",
     "etimedout",
@@ -50,6 +52,17 @@ RPM_DB_PATHS = ("var/lib/rpm", "usr/lib/sysimage/rpm", "usr/share/rpm")
 _OC_EXTRACT_DB_PATHS = ("var/lib/rpm", "usr/lib/sysimage/rpm")
 
 _RPMDB_FILENAMES = frozenset({"rpmdb.sqlite", "Packages", "Packages.db"})
+
+
+def _reset_dir(path: Path) -> None:
+    """Remove *path* if it exists and recreate it as an empty directory.
+
+    Needed so retries of ``oc image extract`` do not reuse destination
+    directories left non-empty by a previous partial extract.
+    """
+    if path.exists():
+        shutil.rmtree(path)
+    path.mkdir()
 
 
 def _is_transient_error(exception: BaseException) -> bool:
@@ -363,7 +376,7 @@ def get_rpmdb(
     for db_path in _OC_EXTRACT_DB_PATHS:
         safe_name = db_path.replace("/", "_")
         subdir = target_dir / safe_name
-        subdir.mkdir(exist_ok=True)
+        _reset_dir(subdir)
         subdirs[db_path] = subdir
         path_args.extend(["--path", f"/{db_path}/:{subdir}"])
 

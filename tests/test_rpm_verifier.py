@@ -2209,6 +2209,7 @@ class TestIsTransientError:
             "connection refused",
             "Could not resolve host: quay.io",
             "unexpected end of JSON input",
+            "unexpected EOF",
             "dial tcp: lookup quay.io: ETIMEDOUT",
             "TLS handshake timeout",
         ],
@@ -2307,6 +2308,49 @@ class TestGetRpmdbRetry:
                 runner=mock_runner,
             )
         assert mock_runner.call_count == 4
+
+    def test_retry_clears_partial_extract_dirs(self, tmp_path: Path) -> None:
+        """Retry after a partial extract must start from empty destination dirs.
+
+        A transient mid-extract failure can leave files behind; without
+        clearing those dirs, oc fails the retry with 'directory must be empty'
+        even when the pull would succeed.
+        """
+        mock_runner = create_autospec(run)
+        call_count = 0
+
+        def _extract_dirs_nonempty() -> bool:
+            for name in ("var_lib_rpm", "usr_lib_sysimage_rpm"):
+                directory = tmp_path / name
+                if directory.exists() and any(directory.iterdir()):
+                    return True
+            return False
+
+        def _side_effect(*_args: Any, **_kwargs: Any) -> MagicMock:
+            nonlocal call_count
+            call_count += 1
+            legacy_dir = tmp_path / "var_lib_rpm"
+            if _extract_dirs_nonempty():
+                raise CalledProcessError(
+                    1, "oc", stderr="error: directory must be empty"
+                )
+            if call_count == 1:
+                # First attempt: leave a partial DB, then fail transiently.
+                (legacy_dir / "rpmdb.sqlite").write_bytes(b"partial")
+                raise CalledProcessError(1, "oc", stderr="unexpected EOF")
+            # Later attempt with empty dirs: succeed.
+            (legacy_dir / "rpmdb.sqlite").touch()
+            return MagicMock()
+
+        mock_runner.side_effect = _side_effect
+
+        result = get_rpmdb(
+            container_image="my-image",
+            target_dir=tmp_path,
+            runner=mock_runner,
+        )
+        assert mock_runner.call_count == 2
+        assert result == tmp_path / "var_lib_rpm"
 
 
 def test_inspect_raw_manifest() -> None:
