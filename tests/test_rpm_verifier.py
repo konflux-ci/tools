@@ -27,6 +27,7 @@ from verify_rpms.rpm_verifier import (
     _inspect_image_labels,
     _is_ostree_image,
     _is_transient_error,
+    _log_retry,
     _rpmdb_tar_members,
     _scan_layer_for_rpmdb,
     aggregate_results,
@@ -2241,6 +2242,60 @@ class TestIsTransientError:
     def test_non_called_process_error(self) -> None:
         """Test that non-CalledProcessError exceptions are not transient"""
         assert _is_transient_error(RuntimeError("something")) is False
+
+    def test_log_retry_prefers_stderr_over_exception_str(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Retry logs should show oc/skopeo stderr (the matched failure reason)"""
+        retry_state = MagicMock()
+        retry_state.next_action.sleep = 5.0
+        retry_state.attempt_number = 1
+        retry_state.outcome.exception.return_value = CalledProcessError(
+            1,
+            ["oc", "image", "extract", "my-image"],
+            stderr="error: unable to extract layer sha256:abc: unexpected EOF",
+        )
+
+        _log_retry(retry_state)
+
+        err = capsys.readouterr().err
+        assert "attempt 1/4" in err
+        assert "unexpected EOF" in err
+        assert "['oc'" not in err
+
+    def test_log_retry_decodes_bytes_stderr(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Retry logs decode bytes stderr the same way as string stderr"""
+        retry_state = MagicMock()
+        retry_state.next_action.sleep = 5.0
+        retry_state.attempt_number = 2
+        retry_state.outcome.exception.return_value = CalledProcessError(
+            1,
+            "oc",
+            stderr=b"unexpected EOF",
+        )
+
+        _log_retry(retry_state)
+
+        err = capsys.readouterr().err
+        assert "attempt 2/4" in err
+        assert "unexpected EOF" in err
+
+    def test_log_retry_falls_back_without_stderr(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Retry logs fall back to str(exception) when stderr is missing"""
+        retry_state = MagicMock()
+        retry_state.next_action.sleep = 5.0
+        retry_state.attempt_number = 1
+        retry_state.outcome.exception.return_value = RuntimeError("boom")
+
+        _log_retry(retry_state)
+
+        err = capsys.readouterr().err
+        assert "attempt 1/4" in err
+        assert "boom" in err
 
 
 class TestGetRpmdbRetry:

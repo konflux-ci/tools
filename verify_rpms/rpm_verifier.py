@@ -78,11 +78,21 @@ def _is_transient_error(exception: BaseException) -> bool:
 
 def _log_retry(retry_state: "tenacity.RetryCallState") -> None:
     sleep_time = retry_state.next_action.sleep if retry_state.next_action else 0
-    exception = retry_state.outcome.exception() if retry_state.outcome else "unknown"
+    exception = retry_state.outcome.exception() if retry_state.outcome else None
+    # Prefer stderr: that is what TRANSIENT_PATTERNS match, and it carries
+    # the real oc/skopeo reason (e.g. unexpected EOF) instead of only argv+exit.
+    if isinstance(exception, CalledProcessError) and exception.stderr:
+        detail = (
+            exception.stderr
+            if isinstance(exception.stderr, str)
+            else exception.stderr.decode("utf-8", errors="ignore")
+        ).strip()
+    else:
+        detail = str(exception) if exception is not None else "unknown"
     print(
         f"WARNING: Transient error (attempt {retry_state.attempt_number}/4), "
         f"retrying in {sleep_time:.1f}s: "
-        f"{exception}",
+        f"{detail}",
         file=sys.stderr,
     )
 
