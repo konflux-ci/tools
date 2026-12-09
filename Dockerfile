@@ -47,6 +47,6 @@ RUN \
         arm64) OCP_ARCH=arm64 ;; \
         *)     echo "Unsupported arch: ${TARGETARCH}" && exit 1 ;; \
     esac \
-    && curl -fsSL --retry 3 --retry-delay 5 --retry-all-errors "https://mirror.openshift.com/pub/openshift-v4/${OCP_ARCH}/clients/ocp/4.12.36/openshift-client-linux.tar.gz" \
+    && curl -fsSL --retry 3 --retry-delay 5 --retry-all-errors "https://mirror.openshift.com/pub/openshift-v4/${OCP_ARCH}/clients/ocp/4.22.0/openshift-client-linux.tar.gz" \
        | tar -C /opt/app-root/bin/ -xvzf - oc \
     && /usr/libexec/s2i/assemble
