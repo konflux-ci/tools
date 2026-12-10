@@ -289,11 +289,7 @@ spec:
           operator: in
           values:
             - 'false'
-    - matrix:
-        params:
-          - name: image-platform
-            value: $(params.build-platforms[*])
-      name: roxctl-scan
+    - name: roxctl-scan
       params:
         - name: image-digest
           value: $(tasks.build-image-index.results.IMAGE_DIGEST)
@@ -306,7 +302,7 @@ spec:
           - name: name
             value: roxctl-scan
           - name: bundle
-            value: quay.io/konflux-ci/tekton-catalog/task-roxctl-scan:0.2@sha256:35ac967f28a43abf819139a01e4dd9938a4fb73141d5fa9315535b6a223b9590
+            value: quay.io/konflux-ci/tekton-catalog/task-roxctl-scan:0.2.1@sha256:6b900b7e61ee6b0ec95a172a839ec43c4937c00d02dc3e7799257ede7808df4b
           - name: kind
             value: task
         resolver: bundles
@@ -383,10 +379,6 @@ spec:
           operator: in
           values:
             - 'false'
-      matrix:
-        params:
-          - name: image-arch
-            value: $(params.build-platforms[*])
     - name: coverity-availability-check
       runAfter:
         - init
