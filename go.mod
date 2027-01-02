@@ -5,7 +5,7 @@ go 1.26.7
 require (
 	github.com/google/go-containerregistry v0.22.1
 	github.com/onsi/ginkgo/v2 v2.36.0
-	github.com/onsi/gomega v1.47.5
+	github.com/onsi/gomega v1.47.7
 	gopkg.in/yaml.v3 v3.0.1
 	helm.sh/helm/v4 v4.3.3
 )
